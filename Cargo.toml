@@ -10,9 +10,10 @@ version = "0.1.0"
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-schemars = "1"
+schemars = { version = "1", features = ["preserve_order"] }
 baker-core = { path = "crates/core" }
 baker-registry = { path = "crates/registry" }
+gltf-inspect = { path = "crates/gltf-inspect" }
 
 [profile.release]
 codegen-units = 1

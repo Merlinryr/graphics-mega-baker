@@ -1,0 +1,18 @@
+[package]
+name = "msdf"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+atlas = { path = "../../crates/atlas" }
+baker-core.workspace = true
+fdsm = "0.8"
+fdsm-ttf-parser = "0.2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+rayon = "1"
+nalgebra = "0.34"
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ttf-parser = "0.25"

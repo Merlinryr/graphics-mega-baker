@@ -11,4 +11,8 @@ path = "src/main.rs"
 anyhow.workspace = true
 baker-core.workspace = true
 baker-registry.workspace = true
+gltf-inspect.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }

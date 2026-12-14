@@ -9,6 +9,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 baker-core.workspace = true
 baker-registry.workspace = true
+gltf-inspect.workspace = true
+percent-encoding = "2"
 serde_json.workspace = true
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"

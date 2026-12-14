@@ -1,0 +1,8 @@
+[package]
+name = "gltf-inspect"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+imagesize = "0.14"
+serde_json.workspace = true

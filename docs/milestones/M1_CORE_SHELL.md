@@ -20,7 +20,7 @@
 - [x] R10: Every module runs the same from the UI, a headless CLI and an MCP tool
 
 ## Verification (built right)
-- [ ] V1: `cargo test` and frontend tests pass on macOS and Windows CI
+- [x] V1: `cargo test` and frontend tests pass on macOS and Windows CI
 - [x] V2: Viewport frame time stays ≤16.7 ms on a 100k-tri glTF (in-app frame stats)
 - [x] V3: A dummy module added by touching only the registry shows up and runs
 - [x] V4: Installer size and idle RAM recorded; target < 20 MB installer
@@ -54,4 +54,5 @@
 - 2026-12-14: V6: test hashes outputs from `Module::run` (the UI path), the CLI and MCP `tools/call`; byte-identical.
 - 2026-12-14: R1: swapped hand-written atoms for shadcn-vue CLI components; checked in the app (form, bake progress, cancel). Installer now 1.94 MiB.
 - 2026-12-14: R7 confirmed by the owner (OS drop from Downloads). R11/R12 moved to [M5](M5_OCTAHEDRAL_IMPOSTORS.md) (R5, R6), the first rendering bake; they apply to every later rendering module.
-- 2026-12-14: Left: CI run on macOS + Windows (V1, R8; pushed to branch `m1-core-shell`), owner validation (VA1). WebGPU on macOS depends on the WKWebView version.
+- 2026-12-14: V1: CI run 49316270710 green on macos-latest and windows-latest (typecheck, vitest, build, cargo test, installer). R8: builds on both; running on macOS not yet seen.
+- 2026-12-14: Left: run the app on macOS (R8) and owner validation (VA1). WebGPU on macOS depends on the WKWebView version.

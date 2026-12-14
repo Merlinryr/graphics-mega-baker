@@ -98,6 +98,7 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
     const c = controls = new OrbitControls(camera, el)
     c.enableDamping = true
     observer = new ResizeObserver(() => {
+      if (!el.clientWidth || !el.clientHeight) return // hidden tab: keep the last size, a 0×0 target is invalid
       r.setSize(el.clientWidth, el.clientHeight, false)
       camera.aspect = el.clientWidth / (el.clientHeight || 1)
       camera.updateProjectionMatrix()
@@ -110,6 +111,7 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
     let cpuMs = 0
     let shown = last
     r.setAnimationLoop(() => {
+      if (!el.clientWidth) return // tab hidden
       const t0 = performance.now()
       c.update()
       r.render(scene, camera)

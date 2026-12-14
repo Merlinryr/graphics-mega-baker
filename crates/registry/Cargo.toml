@@ -6,4 +6,5 @@ version.workspace = true
 # The module list, part 1 of 2: one line per module.
 [dependencies]
 baker-core.workspace = true
-dummy = { path = "../../modules/dummy" }
+ktx2 = { path = "../../modules/ktx2" }
+msdf = { path = "../../modules/msdf" }

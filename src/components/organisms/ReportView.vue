@@ -1,14 +1,9 @@
 <script setup lang="ts">
-import { type Component, computed, defineAsyncComponent } from 'vue'
+import { computed } from 'vue'
+import { moduleUi } from '../../utils/moduleUi'
 
 const props = defineProps<{ moduleId: string, report: Record<string, any> }>()
-
-// A module's frontend folder is found by convention, so the Rust registry stays the only list.
-const views = import.meta.glob<Component>('../../../modules/*/ui/Report.vue', { import: 'default' })
-const view = computed(() => {
-  const load = views[`../../../modules/${props.moduleId}/ui/Report.vue`]
-  return load && defineAsyncComponent(load)
-})
+const view = computed(() => moduleUi(props.moduleId, 'Report'))
 </script>
 
 <template>

@@ -1,6 +1,6 @@
 use std::{
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
 
@@ -65,17 +65,21 @@ impl<T: Bake> Module for T {
             "id": T::ID,
             "inputs": T::INPUTS,
             "outputs": T::OUTPUTS,
-            "options": schemars::schema_for!(T::Options),
+            // Inlined: the UI form and MCP clients read flat properties.
+            "options": schemars::generate::SchemaSettings::draft2020_12()
+                .with(|s| s.inline_subschemas = true)
+                .into_generator()
+                .into_root_schema_for::<T::Options>(),
         })
     }
 
     fn run(&self, input: &Path, options: Value, out: &Path, ctx: &Ctx) -> Result<Value> {
-        let options = if options.is_null() { json!({}) } else { options };
+        let options = with_preset(T::ID, if options.is_null() { json!({}) } else { options })?;
         let options: T::Options = serde_json::from_value(options).context("invalid options")?;
         let name = input.file_name().context("input is not a file")?.to_string_lossy();
         fs::create_dir_all(out)?;
         let data = self.bake(input, &options, out, ctx)?;
-        // No paths, times or unordered maps: the report must be byte-identical across runs.
+        // No paths, times or unordered maps: same inputs, options and output folder state give a byte-identical report.
         let report = json!({
             "module": T::ID,
             "input": name,
@@ -86,6 +90,55 @@ impl<T: Bake> Module for T {
         fs::write(out.join(format!("{}.report.json", T::ID)), serde_json::to_vec_pretty(&report)?)?;
         Ok(report)
     }
+}
+
+/// Saved option sets, shared by the UI, CLI and MCP: `<home>/.graphics-mega-baker/presets/<module>/<name>.json`.
+/// `BAKER_PRESETS` overrides the root folder.
+pub fn presets_dir(module: &str) -> PathBuf {
+    let root = std::env::var_os("BAKER_PRESETS").map(PathBuf::from).unwrap_or_else(|| {
+        std::env::home_dir().unwrap_or_default().join(".graphics-mega-baker").join("presets")
+    });
+    root.join(module)
+}
+
+fn preset_path(module: &str, name: &str) -> Result<PathBuf> {
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        bail!("preset name '{name}' must be letters, digits, '-' or '_'");
+    }
+    Ok(presets_dir(module).join(format!("{name}.json")))
+}
+
+pub fn presets(module: &str) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(presets_dir(module))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().to_str()?.strip_suffix(".json").map(str::to_owned))
+        .collect();
+    names.sort();
+    names
+}
+
+pub fn load_preset(module: &str, name: &str) -> Result<Value> {
+    let p = preset_path(module, name)?;
+    serde_json::from_slice(&fs::read(&p).with_context(|| format!("unknown preset '{name}'"))?).context("invalid preset")
+}
+
+pub fn save_preset(module: &str, name: &str, options: &Value) -> Result<()> {
+    let p = preset_path(module, name)?;
+    fs::create_dir_all(p.parent().unwrap())?;
+    Ok(fs::write(p, serde_json::to_vec_pretty(options)?)?)
+}
+
+/// `{ "preset": "name", ...overrides }` → the preset's options with the overrides on top.
+fn with_preset(module: &str, mut options: Value) -> Result<Value> {
+    let Some(name) = options.as_object_mut().and_then(|o| o.remove("preset")) else { return Ok(options) };
+    let name = name.as_str().context("preset must be a name")?;
+    let mut base = load_preset(module, name)?;
+    if let (Some(b), Some(o)) = (base.as_object_mut(), options.as_object()) {
+        b.extend(o.clone());
+    }
+    Ok(base)
 }
 
 pub fn is_cancelled(err: &anyhow::Error) -> bool {
