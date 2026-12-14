@@ -1,0 +1,11 @@
+[package]
+name = "dummy"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+baker-core.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true

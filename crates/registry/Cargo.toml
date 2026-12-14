@@ -1,0 +1,9 @@
+[package]
+name = "baker-registry"
+edition.workspace = true
+version.workspace = true
+
+# The module list, part 1 of 2: one line per module.
+[dependencies]
+baker-core.workspace = true
+dummy = { path = "../../modules/dummy" }
