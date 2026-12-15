@@ -48,3 +48,30 @@ export async function urlPixels(url: string, width?: number, height?: number): P
   bmp.close()
   return g.getImageData(0, 0, c.width, c.height)
 }
+
+/** Encodes image bytes (PNG by default); keep alpha at 255 for data textures, since a canvas premultiplies it. */
+export async function pngBytes(p: Pixels, type: 'image/png' | 'image/jpeg' = 'image/png') {
+  const c = new OffscreenCanvas(p.width, p.height)
+  c.getContext('2d')!.putImageData(new ImageData(p.data as ImageDataArray, p.width, p.height), 0, 0)
+  return new Uint8Array(await (await c.convertToBlob({ type, quality: 0.92 })).arrayBuffer())
+}
+
+/** Decodes encoded image bytes (PNG, JPEG, WebP) into pixels, without colour-space conversion. */
+export async function decodePixels(bytes: Uint8Array, type: string): Promise<Pixels> {
+  const bmp = await createImageBitmap(new Blob([bytes as BlobPart], { type }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+  const c = new OffscreenCanvas(bmp.width, bmp.height)
+  const g = c.getContext('2d')!
+  g.drawImage(bmp, 0, 0)
+  bmp.close()
+  return g.getImageData(0, 0, c.width, c.height)
+}
+
+/** Packs up to 4 float planes in [0, 1] into opaque RGBA8; missing planes repeat the first (grayscale). */
+export function planes(width: number, height: number, ...ch: ArrayLike<number>[]): Pixels {
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let i = 0; i < width * height; i++) {
+    for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round((ch[c] ?? ch[0])[i] * 255)
+    data[i * 4 + 3] = ch[3] ? Math.round(ch[3][i] * 255) : 255
+  }
+  return { data, width, height }
+}

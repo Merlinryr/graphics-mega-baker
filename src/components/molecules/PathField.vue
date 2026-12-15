@@ -7,9 +7,9 @@ defineEmits<{ pick: [], pickFolder: [] }>()
 
 <template>
   <div class="flex gap-1">
-    <span class="flex-1 min-w-0 h-7 px-2 leading-7 rounded-sm border border-input bg-background font-mono text-2xs truncate" :class="path ? 'text-foreground' : 'text-muted-foreground'" :title="path">
+    <button type="button" class="flex-1 min-w-0 h-7 px-2 text-left rounded-sm border border-input bg-background font-mono text-2xs truncate hover:border-ring disabled:opacity-50 outline-none focus-visible:ring-1 focus-visible:ring-ring" :class="path ? 'text-foreground' : 'text-muted-foreground'" :title="path || placeholder" :disabled="disabled" @click="$emit('pick')">
       {{ path || placeholder }}
-    </span>
+    </button>
     <Button variant="outline" size="icon-xs" class="size-7" :disabled="disabled" aria-label="Browse" title="Browse" @click="$emit('pick')">
       <span class="i-ph-folder-open size-4" />
     </Button>

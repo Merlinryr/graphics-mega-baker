@@ -1,6 +1,6 @@
 # M12: LUTs and Noise
 
-**State:** Planned
+**State:** In progress
 **Goal:** Bake the lookup tables and noise textures that shaders need.
 
 ## Relations
@@ -24,4 +24,5 @@
 - [ ] VA1: Owner drops the LUTs into a real shader with no changes
 
 ## Log
+- 2026-12-15: `brdf` web module: GGX split-sum + Charlie sheen LUT (PNG + RGBA32F) with a white-furnace E_avg plot for multi-scatter compensation; R1 is single-scatter plus the E_avg data, V1 not yet compared to a reference. `bluenoise` web module: void-and-cluster with a spectrum view and R2-shifted temporal frames (not true STBN, so R4 stays open).
 - 2026-12-14: Created. Research: [baking techniques survey](../research/2026-12-14_BAKING_TECHNIQUES_SURVEY.md)

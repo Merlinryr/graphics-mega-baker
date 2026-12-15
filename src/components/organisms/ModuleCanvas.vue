@@ -2,14 +2,16 @@
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { computed, ref, watch } from 'vue'
 import { useBaker } from '../../composables/useBaker'
+import { useLayout } from '../../composables/useLayout'
 import { useSource } from '../../composables/useSource'
 import { bytes } from '../../utils/format'
 import { moduleIcon, moduleUi } from '../../utils/moduleUi'
 import FilePreview from '../molecules/FilePreview.vue'
 
 // The canvas shows data: the module's result view, or any input/output file full size; the strip below picks which.
-const { id: moduleId, input, report, files, busy, progress, run, outUrl } = useBaker()
+const { id: moduleId, module, input, accepts, report, files, busy, progress, run, outUrl } = useBaker()
 const { source } = useSource()
+const { tray } = useLayout()
 const screen = computed(() => moduleUi(moduleId, 'Screen'))
 
 interface Item { key: string, path: string, url: string, bytes?: number }
@@ -22,14 +24,14 @@ const outputs = computed<Item[]>(() => files.value.map(f => ({ key: `out:${f.pat
 
 // one selection: 'result' or an item key; a new input shows the input, a new bake shows its result
 const selected = ref('result')
-watch(inputs, l => { selected.value = l[0]?.key ?? 'result' })
+watch(inputs, l => { selected.value = module.value?.editor ? 'result' : l[0]?.key ?? 'result' })
 watch(report, (r) => { if (r) selected.value = 'result' })
 const item = computed(() => [...inputs.value, ...outputs.value].find(i => i.key === selected.value))
 const MAX = 60
 </script>
 
 <template>
-  <main class="grid grid-rows-[1fr_8.25rem] min-w-0 min-h-0">
+  <main class="grid min-w-0 min-h-0" :class="tray ? 'grid-rows-[1fr_8.25rem]' : 'grid-rows-[1fr]'">
     <section class="grid min-h-0">
       <div v-if="item" class="grid grid-rows-[2rem_1fr] min-h-0">
         <header class="flex items-center gap-2 px-3 border-b border-border text-muted-foreground">
@@ -42,7 +44,7 @@ const MAX = 60
       <component :is="screen" v-else-if="screen" :key="moduleId" />
     </section>
 
-    <nav class="flex gap-4 px-3 py-2 border-t border-border bg-card overflow-x-auto" aria-label="Canvas content">
+    <nav v-if="tray" class="flex gap-4 px-3 py-2 border-t border-border bg-card overflow-x-auto" aria-label="Canvas content">
       <section v-if="screen" class="flex flex-col gap-1 shrink-0">
         <h3 class="text-2xs font-medium uppercase tracking-wider text-muted-foreground">Result</h3>
         <button class="tile grid place-items-center gap-1 aspect-square rounded-sm border bg-muted" :aria-pressed="!item" @click="selected = 'result'">
@@ -50,7 +52,7 @@ const MAX = 60
           <span class="font-mono text-2xs">{{ moduleId }}</span>
         </button>
       </section>
-      <section class="flex flex-col gap-1 shrink-0">
+      <section v-if="accepts.length" class="flex flex-col gap-1 shrink-0">
         <h3 class="text-2xs font-medium uppercase tracking-wider text-muted-foreground">Input <span v-if="inputs.length > 1" class="normal-case tracking-normal">· {{ inputs.length }}</span></h3>
         <div v-if="inputs.length" class="flex gap-2">
           <button v-for="i in inputs.slice(0, MAX)" :key="i.key" class="tile" :aria-pressed="selected === i.key" @click="selected = i.key">
@@ -59,7 +61,7 @@ const MAX = 60
         </div>
         <p v-else class="tile grid place-items-center aspect-square text-center rounded-sm border border-dashed border-border text-2xs text-muted-foreground">Drop a file</p>
       </section>
-      <span class="i-ph-arrow-right self-center size-4 shrink-0 text-muted-foreground" />
+      <span v-if="accepts.length" class="i-ph-arrow-right self-center size-4 shrink-0 text-muted-foreground" />
       <section class="flex flex-col gap-1 shrink-0">
         <h3 class="text-2xs font-medium uppercase tracking-wider text-muted-foreground">Output <span v-if="outputs.length" class="normal-case tracking-normal">· {{ outputs.length }}</span></h3>
         <div v-if="outputs.length" class="flex gap-2">

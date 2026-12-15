@@ -10,7 +10,8 @@ Placeholder set during M1; refine before M2.
 - Texture previews sit on `bg-checker` (built from tokens in `uno.config.ts`).
 
 ## Layout
-- Top bar: app mark, then the glTF Report tab (default, a viewer) and one tab per bake module (reka-ui Tabs, bound to `moduleId`; locked while baking); panel toggles on the right.
+- Top bar: app mark, then the glTF Report tab (default, a viewer) and one tab per bake module (reka-ui Tabs, bound to `moduleId`; locked while baking); then the frame HUD (last 120 frame intervals, the 8.33 ms line of 120 Hz, p95, refresh rate, missed vsyncs) and the `Ctrl K` command palette hint; panel toggles on the right. `Alt+1…9` jumps to a tab. The tab strip scrolls horizontally; labels never wrap.
+- Editor screens (`editor: true`, e.g. the light baker): the 3D view fills the centre, view modes and exposure sit in the title strip, stat tiles below it, gizmos (the sun dial) float bottom-left over the view. Gizmos write module options, never their own state.
 - Body: a reka-ui Splitter (layout saved under `layout`). Left panel: Source, plus Parameters/Output/Bake for bake modules. Centre: viewport with a title strip and a stats bar. Right: inspector tabs (Textures, Metadata, Validation, Script, Bake). Side panels resize by dragging the hairline and collapse from the top-bar toggles.
 - Panels are stacks of `PanelSection` (icon + title, sticky header). Parameters are label/control rows.
 

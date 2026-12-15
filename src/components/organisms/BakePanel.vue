@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useBaker } from '../../composables/useBaker'
+import { onKeyStroke } from '@vueuse/core'
+import { useBaker, useModules } from '../../composables/useBaker'
 import { Button } from '../atoms/button'
 import { Progress } from '../atoms/progress'
 import { Switch } from '../atoms/switch'
@@ -9,13 +10,18 @@ import PathField from '../molecules/PathField.vue'
 import PresetBar from '../molecules/PresetBar.vue'
 import SchemaForm from '../molecules/SchemaForm.vue'
 
-const { module, accepts, rejected, options, input, out, status, progress, error, busy, canBake, live, presets, pickInput, pickOut, bake, cancel, applyPreset, savePreset } = useBaker()
+const { id, module, accepts, rejected, options, input, out, status, progress, error, busy, canBake, live, presets, pickInput, pickOut, bake, cancel, applyPreset, savePreset } = useBaker()
+const { moduleId } = useModules()
+onKeyStroke(e => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && moduleId.value === id, (e) => {
+  e.preventDefault()
+  if (canBake.value) void bake()
+})
 </script>
 
 <template>
   <aside class="flex flex-col h-full bg-card">
     <div class="flex-1 min-h-0 overflow-y-auto">
-      <PanelSection icon="i-ph-file-arrow-down" title="Source">
+      <PanelSection v-if="accepts.length" icon="i-ph-file-arrow-down" title="Source">
         <PathField :path="input" placeholder="Drop a file or browse" :disabled="busy" :folder="accepts.includes('folder')" @pick="pickInput()" @pick-folder="pickInput(true)" />
         <p class="font-mono text-2xs text-muted-foreground">
           accepts {{ accepts.includes('*') ? 'any file' : accepts.join(', ') }}
@@ -44,7 +50,7 @@ const { module, accepts, rejected, options, input, out, status, progress, error,
           <p>Recommended <code class="px-1 rounded-sm bg-muted font-mono">off</code> for large inputs</p>
         </template>
       </Tooltip>
-      <Button v-if="!busy" :disabled="!canBake" @click="bake">
+      <Button v-if="!busy" :disabled="!canBake" title="Ctrl Enter" @click="bake">
         <span class="i-ph-play-fill size-4" /> Bake
       </Button>
       <Button v-else variant="outline" :disabled="status === 'cancelling'" @click="cancel">

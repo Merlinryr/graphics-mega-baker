@@ -152,7 +152,11 @@ async fn inspect(req: Request<'_>) -> Result<Value, String> {
 /// Export target comes from the save dialog the user just answered.
 #[tauri::command]
 async fn write_file(req: Request<'_>) -> Result<(), String> {
-    fs::write(header_path(&req, "path")?, raw_body(&req)?).map_err(|e| e.to_string())
+    let path = header_path(&req, "path")?;
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    fs::write(path, raw_body(&req)?).map_err(|e| e.to_string())
 }
 
 fn main() {

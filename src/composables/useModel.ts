@@ -69,5 +69,5 @@ export const useModel = perTab(() => {
   const replace = (b: Uint8Array) => show(b)
   const reset = () => original.value && show(original.value)
 
-  return { path: input, dir, status, bytes, report, error, url, edited, resourceUrl, fetchBytes, replace, reset }
+  return { path: input, dir, status, original, bytes, report, error, url, edited, resourceUrl, fetchBytes, replace, reset }
 })

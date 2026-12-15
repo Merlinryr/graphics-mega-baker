@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "modules/*", "src-tauri"]
+exclude = ["modules/lab"]
 
 [workspace.package]
 edition = "2024"

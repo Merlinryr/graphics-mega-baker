@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useModel } from '../../composables/useModel'
 import { bytes } from '../../utils/format'
 import DataTable from '../molecules/DataTable.vue'
+import InspectorCompress from './InspectorCompress.vue'
 
 const { report } = useModel()
 const d = computed(() => report.value!)
@@ -44,6 +45,8 @@ const tables = computed(() => ([
     <p class="font-mono text-2xs text-muted-foreground">
       glTF {{ d.asset.version ?? '?' }}<template v-if="d.asset.generator"> · {{ d.asset.generator }}</template>
     </p>
+
+    <InspectorCompress />
 
     <dl class="grid grid-cols-2 gap-px rounded-md overflow-hidden border border-border bg-border">
       <div v-for="[k, v] in summary" :key="k" class="flex flex-col gap-0.5 min-w-0 px-2 py-1.5 bg-background">

@@ -131,7 +131,7 @@ pub fn save_preset(module: &str, name: &str, options: &Value) -> Result<()> {
 }
 
 /// `{ "preset": "name", ...overrides }` → the preset's options with the overrides on top.
-fn with_preset(module: &str, mut options: Value) -> Result<Value> {
+pub fn with_preset(module: &str, mut options: Value) -> Result<Value> {
     let Some(name) = options.as_object_mut().and_then(|o| o.remove("preset")) else { return Ok(options) };
     let name = name.as_str().context("preset must be a name")?;
     let mut base = load_preset(module, name)?;

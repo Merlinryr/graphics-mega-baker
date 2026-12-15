@@ -1,6 +1,6 @@
 # M5: Octahedral Impostors
 
-**State:** Planned
+**State:** In progress
 **Goal:** Bake a mesh into a single `OCTIM_octahedral_impostor` `.glb` (port of [octim-baker](https://github.com/Merlinryr/octim-baker)).
 
 ## Relations
@@ -8,21 +8,24 @@
 - Enables: [M7](M7_DYNAMIC_LODS.md) (impostor as last LOD)
 
 ## Requirements
-- [ ] R1: Port the `octim` Python core (atlas packing, `.glb` writer, spec checker) to Rust; views are rendered in-app instead of in Blender/Cycles
+- [x] R1: Port the `octim` Python core (atlas packing, `.glb` writer, spec checker) to Rust (done 1:1 in TS, as a web module); views are rendered in-app instead of in Blender/Cycles
 - [ ] R2: Options: views per side, view size, hemi or full layout, samples, alpha cutoff, image format (PNG, WebP, KTX2)
-- [ ] R3: Per view: colour + alpha, normal + depth, and 8 silhouette strips
-- [ ] R4: Live preview with `octim-web` next to the real mesh
-- [ ] R5: (from M1 R11) The bake renders in-app with WebGPU; no external renderer (Blender, Cycles) is needed. It must also run headless from the CLI and MCP, so it renders through Rust-side WebGPU (`wgpu`), not the three.js viewport.
-- [ ] R6: (from M1 R12) Outputs target WebGPU/WebGL runtimes (glTF/GLB, KTX2, web-decodable video)
+- [x] R3: Per view: colour + alpha, normal + depth, and 8 silhouette strips
+- [x] R4: Live preview with `octim-web` next to the real mesh
+- [x] R5: (from M1 R11) The bake renders in-app with WebGPU; no external renderer (Blender, Cycles) is needed. It must also run headless from the CLI and MCP, so it renders through Rust-side WebGPU (`wgpu`), not the three.js viewport. 2026-12-15: met through headless Chrome instead of `wgpu` ([M26](M26_HEADLESS_WEBGPU.md)): `baker run impostor` bakes 64 views of a 20k-triangle mesh in 4.7 s, same code as the app.
+- [x] R6: (from M1 R12) Outputs target WebGPU/WebGL runtimes (glTF/GLB, KTX2, web-decodable video)
 
 ## Verification (built right)
-- [ ] V1: Output passes octim's spec checker and loads in `octim-web` (WebGPU, WebGL2, three.js plugin)
-- [ ] V2: Impostor and mesh silhouettes line up from any angle in the preview
+- [x] V1: Output passes octim's spec checker and loads in `octim-web` (WebGPU, WebGL2, three.js plugin)
+- [x] V2: Impostor and mesh silhouettes line up from any angle in the preview
 
 ## Validation (built the right thing)
 - [ ] VA1: Owner drops the impostor into a real scene; transitions look right
 
 ## Log
+- 2026-12-15: Four of the five open items. Vendored octim-web's `shaders`, `webgpu` and `webgl2` renderers (@5382afa, unchanged). Normal and bump maps now reach the Normal pass (the unlit bake material gets back NodeMaterial's `setupNormal`): striped normal map on a plane, mean |n.x| 0 → 0.86 (0.89 expected). Bake time measured before changing anything (256² × 16 samples per view): render 66 ms (32 serial readbacks), addView 70 ms, of which the depth jump flood was 35 ms, so the fill was a quarter of the time, not most. Now all samples render to their own target and are read back together (33 ms), and the depth fill runs on the GPU with the `sdf` module's SEED/FLOOD shaders in one submit (`dispatchAll` in `utils/gpu.ts`, 12 ms against 53 ms on the CPU; it picks a different nearest texel than the CPU flood on about 1 % of texels, both being approximate). Torus knot 8×8: 11 s → 4.8 s; 16×16 at 256² × 16: 17.7 s. V1: the raw WebGPU and WebGL2 renderers draw the bake and match the three.js plugin (silhouette IoU ≥ 0.978 at every angle). V2 swept over 144 angles (elevation 5–80°, azimuth every 15°, hemi), IoU of the mesh mask against the impostor mask, torus knot: from 4R, 16×16 mean 0.955 / min 0.884, 8×8 mean 0.942 / min 0.83. From 12R (same size on screen): 16×16 mean 0.982 / min 0.94, 8×8 mean 0.962 / min 0.885. Close up, the parts of the mesh nearest the camera spill past the flat card under perspective. The worst angle (20°/240°) is self-occlusion on the knot; centroids agree within a few px, so nothing is offset. Still open: R2 WebP/KTX2.
+- 2026-12-15: Redone as a 1:1 port after review ("impostors isn't correct"). `octim.ts` now mirrors octim-baker's Python `grid` (views, bounding sphere), `pixels`, `baker` (Baker init validation, `add_view` with unpremultiply and the distance ≤ 3.01R known mask, `half_res`, missing-view check) and `glb`/`check`. `render.ts` replaces `blender/octim_blender/bake.py`: same bake cameras (ortho 2R at center + 2R·f, clip 0.5R–3.5R), three.js WebGPU MRT of the Diffuse Color / Combined.A / Normal / Depth.Z passes from unlit copies of the source materials (base colour × texture × vertex colour, MASK/BLEND alpha honoured, OPAQUE ignores it), stratified sub-texel jitter for the samples. Options and defaults are the Blender add-on's (grid 8, cell 64–1024, hemi/full, samples 16, alpha 0.5, half file). Viewer: octim-web's `decode`, `card` and three.js adapter vendored unchanged (`octim-web/`, @5382afa) plus a port of its demo (`useImpostorView.ts`): instanced field (1 to 1M), grid, orbiting light, blend/strips/parallax toggles, debug card, nearest-view strips, baked POVs, and the source mesh beside the field. Example scene: octim's gnome sample when nothing is baked. Checked on WebGPU in the browser pane: torus knot 8×8 × 256² × 16 samples in 11 s, 16×16 × 4 samples in 20 s; both pass the checker, render in the viewer next to the source with matching size and lighting (8×8 shows parallax tears on the self-occluding knot, 16×16 is clean). Open: R2 WebP/KTX2 (v2 pages), CPU jump-flood fill dominates bake time (GPU JFA via `sdf` shaders), normal maps not in the Normal pass, V2 by angle sweep, raw WebGPU/WebGL2 renderers.
+- 2026-12-15: `impostor` web module (`modules/lab/ui/impostor`): TS port of octim's grid, pixels, glb and check (`octim.ts`) for spec v1. Each view is rendered in-app on WebGPU: one orthographic BVH ray per (texel, stratified sub-sample) through the shared `BVH_TRACE`, barycentrics on the GPU; the CPU resolves base colour (factor × sRGB texture, nearest), coverage, object-space normal and depth, then push-pull fill (colour, normal) and jump-flood nearest fill (depth), strips and silhouette per cell. Writes one v1 `.glb` with its own straight-alpha PNG encoder (a canvas would premultiply and erase the filled texels), runs the ported checker on it and fails the bake if it does not pass. Options: grid 2–32, cell (multiple of 8, grid × cell ≤ 4096), hemi/full, 1/4/9/16 samples, alpha cutoff. Screen: source mesh beside a minimal impostor view (4-view bilinear blend of the atlas, drag to orbit). Oracle: spec test vectors (20 cells), cell → direction → grid round trip, strips/silhouette on a disc, fills, and a CPU-traced cube whose `.glb` passes the checker with analytic coverage (1/(2R)², within 0.02) and front-face depth. Not run in the app yet (no timings). R5 headless/CLI is out of scope: M26 headless runner. Open: R2 WebP (needs a lossless encoder that keeps RGB under alpha 0) and KTX2 (v2 pages), half-res variant; R4 with `octim-web` itself (not a dependency; parallax and strips missing from the preview); material alpha (MASK/BLEND cut-outs such as leaves count as solid), `KHR_texture_transform`, vertex colours; V1, V2.
 - 2026-12-14: Created
 - 2026-12-14: Source set to octim-baker
 - 2026-12-14: Research: [baking techniques survey](../research/2026-12-14_BAKING_TECHNIQUES_SURVEY.md)

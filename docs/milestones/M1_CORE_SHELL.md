@@ -36,9 +36,9 @@
 - Design rules: `tokens.json` values and `DESIGN.md` style are M1 placeholders, not a decided design.
 - Asset protocol scope is `**` so any dropped file can be previewed; narrow it if the app ever loads remote content.
 - R2 exception: `src-tauri/tauri.conf.json` stays next to its crate; Tauri's build script and CLI require it there.
-- R10 vs rendering: the CLI and MCP have no webview, so a rendering bake that must also run headless needs WebGPU on the Rust side (`wgpu`), not the three.js viewport. Recorded in M5 R5.
+- R10 vs rendering: the CLI and MCP have no webview, so a rendering bake that must also run headless needs WebGPU on the Rust side (`wgpu`), not the three.js viewport. Recorded in M5 R5. 2026-12-15: solved without `wgpu`: the CLI/MCP run web modules in headless Chrome ([M26](M26_HEADLESS_WEBGPU.md)).
 - CSP needs `'unsafe-eval'`: the Draco and Basis decoders (Emscripten embind) build functions at runtime. Everything else is locked to `'self'`.
-- MCP: stdio, tools/list + tools/call; no progress notifications or MCP-side cancel yet.
+- MCP: stdio, tools/list + tools/call. 2026-12-15: progress notifications, log messages, concurrent calls and cancel added ([M26](M26_HEADLESS_WEBGPU.md)).
 
 ## Log
 - 2026-12-14: Created

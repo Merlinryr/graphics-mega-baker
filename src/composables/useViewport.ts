@@ -5,7 +5,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { Box3, Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from 'three/webgpu'
-import { onBeforeUnmount, onMounted, ref, type Ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, type Ref, shallowRef, watch } from 'vue'
 import tokens from '../../docs/design-rules/tokens.json'
 
 export type ViewportStatus = 'empty' | 'loading' | 'ready' | 'error'
@@ -33,6 +33,8 @@ function triangles(root: Object3D) {
 
 export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref<string>) {
   const status = ref<ViewportStatus>('empty')
+  /** The loaded glTF scene, for callers that restyle or annotate it (then call `invalidate`). */
+  const loaded = shallowRef<Object3D>()
   const stats = ref({ frameMs: 0, cpuMs: 0, tris: 0, backend: '' })
 
   const scene = new Scene()
@@ -47,7 +49,11 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
   let controls: OrbitControls | undefined
   let observer: ResizeObserver | undefined
   let model: Object3D | undefined
-  let ready: Promise<unknown> | undefined
+  // resolves once the renderer is initialised, so a URL set before mount still loads (with KTX2 support detected)
+  let markReady: () => void
+  const ready = new Promise<void>((r) => { markReady = r })
+  // render on change only: orbit (damped), resize or a new model; idle costs no GPU time
+  let dirty = true
   // Both loaders find their bundled decoders themselves (new URL(..., import.meta.url)).
   const dracoLoader = new DRACOLoader()
   const ktx2Loader = new KTX2Loader()
@@ -62,6 +68,7 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
     camera.near = size / 100
     camera.far = size * 100
     camera.updateProjectionMatrix()
+    dirty = true
   }
 
   watch(url, async (u) => {
@@ -69,8 +76,10 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
       scene.remove(model)
       dispose(model)
       model = undefined
+      loaded.value = undefined
     }
     stats.value.tris = 0
+    dirty = true
     if (!u) return (status.value = 'empty')
     status.value = 'loading'
     try {
@@ -80,6 +89,7 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
       model = gltf.scene
       scene.add(model)
       frame(model)
+      loaded.value = model
       stats.value.tris = triangles(model)
       status.value = 'ready'
     }
@@ -87,13 +97,22 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
       console.error(e)
       if (u === url.value) status.value = 'error'
     }
-  })
+  }, { immediate: true })
 
   onMounted(async () => {
     const el = canvas.value!
     const r = renderer = new WebGPURenderer({ canvas: el, antialias: true })
     r.setPixelRatio(devicePixelRatio)
-    await (ready = r.init().then(() => ktx2Loader.detectSupport(r)))
+    try {
+      await r.init()
+      ktx2Loader.detectSupport(r)
+      markReady!()
+    }
+    catch (e) {
+      console.error(e)
+      status.value = 'error'
+      return
+    }
     stats.value.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2'
     const c = controls = new OrbitControls(camera, el)
     c.enableDamping = true
@@ -102,10 +121,10 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
       r.setSize(el.clientWidth, el.clientHeight, false)
       camera.aspect = el.clientWidth / (el.clientHeight || 1)
       camera.updateProjectionMatrix()
+      dirty = true
     })
     observer.observe(el)
 
-    // shortcut: renders every frame even when idle, switch to render-on-change if idle GPU use matters.
     let last = performance.now()
     let frameMs = 0
     let cpuMs = 0
@@ -113,12 +132,14 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
     r.setAnimationLoop(() => {
       if (!el.clientWidth) return // tab hidden
       const t0 = performance.now()
-      c.update()
+      const prev = last
+      last = t0
+      if (!c.update() && !dirty) return (last = 0)
+      dirty = false
       r.render(scene, camera)
       const t1 = performance.now()
-      frameMs += (t0 - last - frameMs) * 0.05
+      if (prev) frameMs += (t0 - prev - frameMs) * 0.05 // back-to-back renders only: idle ticks are not frame time
       cpuMs += (t1 - t0 - cpuMs) * 0.05
-      last = t0
       if (t0 - shown > 250) {
         shown = t0
         Object.assign(stats.value, { frameMs, cpuMs })
@@ -136,5 +157,6 @@ export function useViewport(canvas: Ref<HTMLCanvasElement | undefined>, url: Ref
     renderer?.dispose()
   })
 
-  return { status, stats }
+  /** The renderer once mounted, for callers that need shadows or tone mapping. */
+  return { status, stats, scene, camera, loaded, renderer: () => renderer, invalidate: () => { dirty = true } }
 }

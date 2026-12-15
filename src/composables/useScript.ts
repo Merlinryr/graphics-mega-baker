@@ -2,6 +2,7 @@ import type { Document, WebIO } from '@gltf-transform/core'
 import { invoke } from '@tauri-apps/api/core'
 import { save } from '@tauri-apps/plugin-dialog'
 import { shallowRef } from 'vue'
+import type { Codec } from '../utils/compress'
 import { rewriteImports } from '../utils/script'
 import { useModel } from './useModel'
 import { perTab } from './useTab'
@@ -16,6 +17,21 @@ await document.transform(dedup(), weld(), prune())
 logger.info(\`\${document.getRoot().listMeshes().length} meshes\`)
 `
 
+// draco3d's emscripten build only reads from disk under Node; handing it the wasm bytes makes it run in the webview.
+async function loadDraco() {
+  const [enc, dec, encUrl, decUrl] = await Promise.all([
+    // @ts-expect-error untyped emscripten build
+    import('draco3d/draco_encoder_nodejs.js'),
+    // @ts-expect-error untyped emscripten build
+    import('draco3d/draco_decoder_nodejs.js'),
+    import('draco3d/draco_encoder.wasm?url'),
+    import('draco3d/draco_decoder.wasm?url'),
+  ])
+  const create = async (m: any, url: string) => (m.default ?? m)({ wasmBinary: await (await fetch(url)).arrayBuffer() })
+  const [encoder, decoder] = await Promise.all([create(enc, encUrl.default), create(dec, decUrl.default)])
+  return { 'draco3d.encoder': encoder, 'draco3d.decoder': decoder }
+}
+
 export const useScript = perTab(() => {
   const model = useModel()
   const code = shallowRef(EXAMPLE)
@@ -25,15 +41,15 @@ export const useScript = perTab(() => {
 
   const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor
 
-  // shortcut: no Draco (draco3dgltf only ships Node builds); KHR_draco_mesh_compression files fail to read until a browser decoder is wired.
   let engine: Promise<{ io: WebIO, mods: Record<string, unknown>, logger: unknown }> | undefined
   function loadEngine() {
     return engine ??= (async () => {
-      const [core, functions, extensions, meshopt] = await Promise.all([
+      const [core, functions, extensions, meshopt, draco] = await Promise.all([
         import('@gltf-transform/core'),
         import('@gltf-transform/functions'),
         import('@gltf-transform/extensions'),
         import('meshoptimizer'),
+        loadDraco(),
       ])
       await Promise.all([meshopt.MeshoptDecoder.ready, meshopt.MeshoptEncoder.ready])
       const logger = new class extends core.Logger {
@@ -45,15 +61,14 @@ export const useScript = perTab(() => {
       const io = new core.WebIO()
         .setLogger(logger)
         .registerExtensions(extensions.ALL_EXTENSIONS)
-        .registerDependencies({ 'meshopt.decoder': meshopt.MeshoptDecoder, 'meshopt.encoder': meshopt.MeshoptEncoder })
+        .registerDependencies({ 'meshopt.decoder': meshopt.MeshoptDecoder, 'meshopt.encoder': meshopt.MeshoptEncoder, ...draco })
       const mods: Record<string, unknown> = { '@gltf-transform/core': core, '@gltf-transform/functions': functions, '@gltf-transform/extensions': extensions, 'meshoptimizer': meshopt }
       return { io, mods, logger }
     })().catch((e) => { engine = undefined; throw e })
   }
 
-  async function read(io: WebIO): Promise<Document> {
-    const { bytes, resourceUrl, fetchBytes } = model
-    const b = bytes.value!
+  async function read(io: WebIO, b: Uint8Array): Promise<Document> {
+    const { resourceUrl, fetchBytes } = model
     if (new TextDecoder().decode(b.subarray(0, 4)) === 'glTF') return io.readBinary(b)
     const json = JSON.parse(new TextDecoder().decode(b))
     const uris = [...json.buffers ?? [], ...json.images ?? []].map(x => x.uri as string).filter(u => u && !u.startsWith('data:'))
@@ -61,15 +76,14 @@ export const useScript = perTab(() => {
     return io.readJSON({ json, resources })
   }
 
-  async function run() {
+  async function apply(edit: (document: Document, engine: Awaited<ReturnType<typeof loadEngine>>) => Promise<unknown>, from = model.bytes.value!) {
     status.value = 'running'
     log.value = []
     try {
-      const { io, mods, logger } = await loadEngine()
-      const document = await read(io)
-      const __import = (m: string) => mods[m] ?? (() => { throw new Error(`unknown module '${m}'`) })()
-      await new AsyncFunction('__import', 'document', 'io', 'logger', rewriteImports(code.value))(__import, document, io, logger)
-      await model.replace(await io.writeBinary(document))
+      const e = await loadEngine()
+      const document = await read(e.io, from)
+      await edit(document, e)
+      await model.replace(await e.io.writeBinary(document))
       push('info', 'Done.')
       status.value = 'idle'
     }
@@ -78,6 +92,18 @@ export const useScript = perTab(() => {
       status.value = 'error'
     }
   }
+
+  const run = () => apply((document, { io, mods, logger }) => {
+    const __import = (m: string) => mods[m] ?? (() => { throw new Error(`unknown module '${m}'`) })()
+    return new AsyncFunction('__import', 'document', 'io', 'logger', rewriteImports(code.value))(__import, document, io, logger)
+  })
+
+  // from the original, so trying other settings never stacks lossy passes
+  const compress = (codec: Codec, options: Record<string, unknown>) => apply(async (document, { mods }) => {
+    const fn = mods['@gltf-transform/functions'] as typeof import('@gltf-transform/functions')
+    const { MeshoptEncoder } = mods.meshoptimizer as typeof import('meshoptimizer')
+    await document.transform(fn.dedup(), fn.prune(), codec === 'meshopt' ? fn.meshopt({ encoder: MeshoptEncoder, ...options }) : fn.draco(options))
+  }, model.original.value!)
 
   async function exportGlb() {
     const { path, bytes } = model
@@ -90,5 +116,5 @@ export const useScript = perTab(() => {
     catch (e) { push('error', String(e)) }
   }
 
-  return { code, status, log, run, exportGlb }
+  return { code, status, log, run, compress, exportGlb }
 })
