@@ -51,10 +51,12 @@ pub struct Params {
     pub quality: u32,
     /// Resolved: never `Auto`.
     pub kind: Kind,
+    /// UASTC rate-distortion λ, 0 off: higher trades quality for a smaller file after zstd.
+    pub rdo: f32,
 }
 
 /// 8-bit texels; float (EXR/HDR, linear) sources get the sRGB curve when stored as color, and are clamped to 0..1.
-fn to_8bit(img: &DynamicImage, srgb: bool) -> RgbaImage {
+pub(crate) fn to_8bit(img: &DynamicImage, srgb: bool) -> RgbaImage {
     if !srgb || !matches!(img, DynamicImage::ImageRgb32F(_) | DynamicImage::ImageRgba32F(_)) {
         return img.to_rgba8();
     }
@@ -140,6 +142,8 @@ pub fn encode(levels: &[Vec<DynamicImage>], p: &Params) -> Result<Vec<u8>> {
         quality_level: [32, 64, 128, 192, 255][q as usize],
         etc1s_compression_level: KTX_ETC1S_DEFAULT_COMPRESSION_LEVEL - 1,
         uastc_flags: q,
+        uastc_rdo: p.codec == Codec::Uastc && p.rdo > 0.0,
+        uastc_rdo_quality_scalar: p.rdo,
         normal_map: p.kind == Kind::Normal && p.codec == Codec::Etc1s,
         ..Default::default()
     })
@@ -199,7 +203,7 @@ mod tests {
     #[test]
     fn codecs_layers_mips_validate_and_roundtrip() {
         for (codec, kind) in [(Codec::Etc1s, Kind::Color), (Codec::Uastc, Kind::Normal), (Codec::Etc1s, Kind::Linear)] {
-            let p = Params { codec, quality: 1, kind };
+            let p = Params { codec, quality: 1, kind, rdo: 0.0 };
             let mips = mip_chain(if kind == Kind::Linear { DynamicImage::ImageRgb8(checker(16, 8).to_rgb8()) } else { checker(16, 8) });
             let levels: Vec<Vec<_>> = mips.iter().map(|m| vec![m.clone(), m.clone()]).collect();
             let a = encode(&levels, &p).map_err(|e| format!("{codec:?}: {e}")).unwrap();

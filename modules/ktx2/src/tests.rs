@@ -60,6 +60,45 @@ fn single_pack_and_back() {
 }
 
 #[test]
+fn rdo_sweep_trades_psnr_for_bytes() {
+    let d = tmp("rdo");
+    // smooth noise: RDO has something to trade, unlike a flat checker
+    RgbaImage::from_fn(128, 128, |x, y| {
+        let n = ((x * 7919 + y * 104729) % 251) as u8 / 8;
+        Rgba([(x * 2) as u8 + n, (y * 2) as u8 + n, ((x + y) as u8).wrapping_add(n), 255])
+    })
+    .save(d.join("tex.png"))
+    .unwrap();
+    let r = run(&Ktx2, &d.join("tex.png"), json!({ "codec": "uastc", "mipmaps": false, "rdo_sweep": true }), &d.join("out"));
+    let c = r["curve"].as_array().unwrap();
+    assert_eq!(c.len(), 5);
+    let (first, last) = (&c[0], &c[4]);
+    assert_eq!(first["bytes"], r["bytes"], "λ 0 is the plain encode");
+    assert!(last["bytes"].as_u64() < first["bytes"].as_u64(), "{c:?}");
+    assert!(last["psnr"].as_f64() <= first["psnr"].as_f64(), "{c:?}");
+    assert!(first["psnr"].as_f64().unwrap() > 30.0, "{c:?}");
+    assert!(d.join("out/tex.rdo4.ktx2").exists());
+}
+
+#[test]
+fn float_source_psnr_compares_encoded_texels() {
+    // a linear-float colour source is stored with the sRGB curve; PSNR must compare against that, not the raw floats
+    let d = tmp("exr");
+    image::Rgb32FImage::from_fn(64, 64, |x, y| image::Rgb([x as f32 / 64.0, y as f32 / 64.0, 0.2])).save(d.join("sky.exr")).unwrap();
+    let r = run(&Ktx2, &d.join("sky.exr"), json!({ "codec": "uastc", "mipmaps": false, "kind": "color" }), &d.join("out"));
+    assert!(r["psnr"].as_f64().unwrap() > 40.0, "{r}");
+}
+
+#[test]
+fn psnr_matches_formula() {
+    // V2: one channel off by 10 in every texel → MSE 100/3
+    let a = RgbaImage::from_pixel(4, 4, Rgba([100, 100, 100, 255]));
+    let b = RgbaImage::from_pixel(4, 4, Rgba([110, 100, 100, 0]));
+    assert_eq!(crate::psnr(&a, &b), Some(((10.0 * (255f64.powi(2) * 3.0 / 100.0).log10()) * 100.0).round() / 100.0));
+    assert_eq!(crate::psnr(&a, &a), None);
+}
+
+#[test]
 fn batch_mirrors_and_skips_unchanged() {
     let d = tmp("batch");
     let src = d.join("src");

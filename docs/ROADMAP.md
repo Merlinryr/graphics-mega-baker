@@ -28,10 +28,10 @@ Status: `Planned` · `In progress` · `Done` · `Dropped`. Each milestone has a 
 | M15 | Probe volumes with visibility | In progress | [M15_PROBE_VOLUMES.md](milestones/M15_PROBE_VOLUMES.md) |
 | M16 | Gaussian splat baker | Planned | [M16_GAUSSIAN_SPLATS.md](milestones/M16_GAUSSIAN_SPLATS.md) |
 | M17 | Meshlets and cluster LOD | In progress | [M17_MESHLETS_CLUSTER_LOD.md](milestones/M17_MESHLETS_CLUSTER_LOD.md) |
-| M18 | Texture compression lab | Planned | [M18_TEXTURE_COMPRESSION_LAB.md](milestones/M18_TEXTURE_COMPRESSION_LAB.md) |
+| M18 | Texture compression lab | In progress | [M18_TEXTURE_COMPRESSION_LAB.md](milestones/M18_TEXTURE_COMPRESSION_LAB.md) |
 | M19 | Surface detail maps | Planned | [M19_SURFACE_DETAIL.md](milestones/M19_SURFACE_DETAIL.md) |
 | M20 | Procedural bakes | In progress | [M20_PROCEDURAL_BAKES.md](milestones/M20_PROCEDURAL_BAKES.md) |
-| M21 | Visibility bakes | Planned | [M21_VISIBILITY_BAKES.md](milestones/M21_VISIBILITY_BAKES.md) |
+| M21 | Visibility bakes | In progress | [M21_VISIBILITY_BAKES.md](milestones/M21_VISIBILITY_BAKES.md) |
 | M22 | Animation bakes | Planned | [M22_ANIMATION_BAKES.md](milestones/M22_ANIMATION_BAKES.md) |
 | M23 | Debug observatory | Planned | [M23_DEBUG_OBSERVATORY.md](milestones/M23_DEBUG_OBSERVATORY.md) |
 | M24 | Inventions lab | Planned | [M24_INVENTIONS_LAB.md](milestones/M24_INVENTIONS_LAB.md) |

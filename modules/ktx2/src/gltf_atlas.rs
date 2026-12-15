@@ -153,7 +153,7 @@ pub fn run(input: &Path, o: &Options, out: &Path, ctx: &Ctx) -> Result<Value> {
                 blit(&mut img, &src, r.x, r.y, if o.extrude { o.padding } else { 0 });
             }
             let levels: Vec<Vec<DynamicImage>> = box_mips(img, o.mip_levels).into_iter().map(|l| vec![l.into()]).collect();
-            let ktx = encode::encode(&levels, &Params { codec: o.codec, quality: o.quality, kind: slot_kind(slot) })?;
+            let ktx = encode::encode(&levels, &Params { codec: o.codec, quality: o.quality, kind: slot_kind(slot), rdo: 0.0 })?;
             let view = o_.push_view(&ktx);
             let image = o_.add("images", json!({ "bufferView": view, "mimeType": "image/ktx2", "name": format!("atlas_{gi}_{}", slot.rsplit('/').next().unwrap()) }));
             let tex = o_.add("textures", json!({ "extensions": { EXT: { "source": image } } }));

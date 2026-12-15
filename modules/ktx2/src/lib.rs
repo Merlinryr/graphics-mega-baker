@@ -31,7 +31,7 @@ pub enum Resize {
 
 pub struct Ktx2;
 
-#[derive(Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Options {
     pub codec: Codec,
@@ -54,6 +54,11 @@ pub struct Options {
     pub channel_b: String,
     /// Alpha source: empty keeps the input's, `file.png:r` takes a channel of a file next to the input, `0`/`1` a constant.
     pub channel_a: String,
+    /// UASTC rate-distortion λ, 0 off; 0.5–4 shrinks the zstd file at some PSNR cost.
+    #[schemars(range(min = 0.0, max = 10.0))]
+    pub rdo: f32,
+    /// UASTC images only: also encode at λ 0, 0.5, 1, 2, 4 and report the size/PSNR curve.
+    pub rdo_sweep: bool,
 }
 
 impl Default for Options {
@@ -69,6 +74,8 @@ impl Default for Options {
             channel_g: String::new(),
             channel_b: String::new(),
             channel_a: String::new(),
+            rdo: 0.0,
+            rdo_sweep: false,
         }
     }
 }
@@ -135,12 +142,24 @@ fn pack_channels(base: DynamicImage, dir: &Path, specs: [&str; 4]) -> Result<Dyn
 
 /// Resize + mips + encode, shared by single files, batches and glTF textures.
 pub(crate) fn convert(img: DynamicImage, o: &Options, kind: Kind, resize: Resize) -> Result<(Vec<u8>, (u32, u32), usize)> {
-    let (w, h) = target_size(img.width(), img.height(), o.max_size, resize);
-    let img = if (w, h) == img.dimensions() { img } else { img.resize_exact(w, h, FilterType::Lanczos3) };
+    let img = fit(img, o, resize);
+    let (w, h) = img.dimensions();
     let levels = if o.mipmaps { encode::mip_chain(img) } else { vec![img] };
     let n = levels.len();
-    let bytes = encode::encode(&levels.into_iter().map(|l| vec![l]).collect::<Vec<_>>(), &Params { codec: o.codec, quality: o.quality, kind })?;
+    let bytes = encode::encode(&levels.into_iter().map(|l| vec![l]).collect::<Vec<_>>(), &Params { codec: o.codec, quality: o.quality, kind, rdo: o.rdo })?;
     Ok((bytes, (w, h), n))
+}
+
+fn fit(img: DynamicImage, o: &Options, resize: Resize) -> DynamicImage {
+    let (w, h) = target_size(img.width(), img.height(), o.max_size, resize);
+    if (w, h) == img.dimensions() { img } else { img.resize_exact(w, h, FilterType::Lanczos3) }
+}
+
+/// PSNR over RGB in dB, 2 decimals; same formula as the UI's `diff()` (V2), `None` when identical.
+pub fn psnr(a: &image::RgbaImage, b: &image::RgbaImage) -> Option<f64> {
+    let se: f64 = a.pixels().zip(b.pixels()).flat_map(|(p, q)| (0..3).map(move |c| (p[c] as f64 - q[c] as f64).powi(2))).sum();
+    let mse = se / (a.width() * a.height() * 3) as f64;
+    (mse > 0.0).then(|| (10.0 * (255f64.powi(2) / mse).log10() * 100.0).round() / 100.0)
 }
 
 pub(crate) fn ratio(src: usize, out: usize) -> f64 {
@@ -174,11 +193,28 @@ impl Bake for Ktx2 {
                 let img = image::open(input).with_context(|| format!("cannot decode {name}"))?;
                 let img = pack_channels(img, input.parent().unwrap_or(Path::new(".")), o.channels())?;
                 let kind = o.kind.resolve(&name);
-                let (bytes, (w, h), levels) = convert(img, o, kind, o.resize)?;
+                // the 8-bit texels the encoder sees, so float sources compare in the same encoding
+                let reference = encode::to_8bit(&fit(img.clone(), o, o.resize), kind == Kind::Color);
+                let (bytes, (w, h), levels) = convert(img.clone(), o, kind, o.resize)?;
                 let file = format!("{stem}.ktx2");
                 fs::write(out.join(&file), &bytes)?;
+                let curve = if o.rdo_sweep && o.codec == Codec::Uastc {
+                    let lambdas = [0.0, 0.5, 1.0, 2.0, 4.0];
+                    let mut pts = vec![];
+                    for (i, l) in lambdas.into_iter().enumerate() {
+                        ctx.step((i + 1) as f32 / (lambdas.len() + 1) as f32)?;
+                        let (b, ..) = convert(img.clone(), &Options { rdo: l, ..o.clone() }, kind, o.resize)?;
+                        let f = format!("{stem}.rdo{l}.ktx2");
+                        fs::write(out.join(&f), &b)?;
+                        pts.push(json!({ "lambda": l, "file": f, "bytes": b.len(), "psnr": psnr(&reference, &encode::decode(&b, 0)?) }));
+                    }
+                    Some(pts)
+                } else {
+                    None
+                };
                 json!({ "mode": "single", "file": file, "kind": kind, "width": w, "height": h, "levels": levels,
-                        "source_bytes": src, "bytes": bytes.len(), "ratio": ratio(src, bytes.len()) })
+                        "source_bytes": src, "bytes": bytes.len(), "ratio": ratio(src, bytes.len()),
+                        "psnr": psnr(&reference, &encode::decode(&bytes, 0)?), "curve": curve })
             }
             e => bail!("unsupported input '.{e}'"),
         };

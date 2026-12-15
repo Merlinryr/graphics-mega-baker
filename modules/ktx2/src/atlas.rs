@@ -123,7 +123,7 @@ impl Bake for Atlas {
         let names: Vec<String> = files.iter().map(|f| rel(input, f)).collect();
         let imgs = files.iter().map(|f| Ok(image::open(f)?.to_rgba8())).collect::<Result<Vec<_>>>()?;
         ctx.step(0.1)?;
-        let p = Params { codec: o.codec, quality: o.quality, kind: o.kind.resolve(&names[0]) };
+        let p = Params { codec: o.codec, quality: o.quality, kind: o.kind.resolve(&names[0]), rdo: 0.0 };
         let (pages_meta, entries) = match o.layout {
             Layout::Pages => {
                 let (pages, pack) = pages(&imgs, o)?;
