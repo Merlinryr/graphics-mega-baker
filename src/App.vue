@@ -24,13 +24,13 @@ onMounted(load)
 
 <template>
   <TooltipProvider :delay-duration="300" :skip-delay-duration="150">
-  <div class="grid grid-rows-[2.25rem_1fr] h-screen bg-background text-foreground font-sans text-xs select-none">
+  <div class="grid grid-rows-[2.25rem_1fr] grid-cols-[minmax(0,1fr)] w-full max-w-screen h-screen overflow-hidden bg-background text-foreground font-sans text-xs select-none">
     <header class="flex items-stretch bg-card border-b border-border">
       <div class="flex items-center gap-2 px-3 shrink-0 whitespace-nowrap border-r border-border text-sm font-semibold">
         <span class="i-ph-flame-fill size-4 text-primary" />
         <span class="max-xl:hidden">Mega Baker</span>
       </div>
-      <ModuleTabs />
+      <ModuleTabs class="min-w-0" />
       <FrameHud class="ml-auto shrink-0 border-l border-border max-lg:hidden" />
       <kbd class="max-lg:ml-auto flex items-center shrink-0 whitespace-nowrap px-2 border-l border-border font-mono text-2xs text-muted-foreground" title="Command palette">Ctrl K</kbd>
       <div class="flex items-center shrink-0 gap-0.5 px-2 border-l border-border">
